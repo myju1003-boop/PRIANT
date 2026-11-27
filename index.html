@@ -136,6 +136,11 @@ summary::after { content: "+"; font-family: var(--mono); color: var(--cyan); fon
 details[open] summary::after { transform: rotate(45deg); }
 details p { color: var(--muted); margin: 0 0 18px; }
 
+.dm-out { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: rgba(35,213,232,.07); border: 1px solid rgba(35,213,232,.25); }
+.dm-out[hidden] { display: none; }
+.dm-out .status { margin: 0; font-weight: 600; color: var(--fg); }
+.dm-out pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.5 var(--mono); color: var(--muted); }
+.dm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 footer { border-top: 1px solid var(--line); padding-block: 40px calc(40px + env(safe-area-inset-bottom, 0px)); }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; color: var(--muted); font-size: 14px; }
 
@@ -319,8 +324,13 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; a
         </select>
       </label>
       <label for="ideia">Descreva sua ideia<textarea id="ideia" name="ideia" placeholder="Ex.: um vaso torcido de uns 15 cm, na cor rosa, para suculenta" required></textarea></label>
-      <div class="ai-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c.6 4.2 1.8 5.4 6 6-4.2.6-5.4 1.8-6 6-.6-4.2-1.8-5.4-6-6 4.2-.6 5.4-1.8 6-6z"/></svg><span>Quanto mais detalhes (tamanho, cor, uso), mais certeiro fica o modelo gerado pela IA.</span></div>
-      <button class="btn btn-primary" type="submit">Enviar pedido <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div class="ai-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c.6 4.2 1.8 5.4 6 6-4.2.6-5.4 1.8-6 6-.6-4.2-1.8-5.4-6-6 4.2-.6 5.4-1.8 6-6z"/></svg><span>Ao enviar, abrimos o direct da @priant_com no Instagram com seu pedido pronto pra colar. Quanto mais detalhes (tamanho, cor, uso), melhor.</span></div>
+      <button class="btn btn-primary" type="submit">Enviar pelo direct <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div id="dm-out" class="dm-out" hidden>
+        <p class="status"></p>
+        <pre></pre>
+        <div class="dm-actions"><button class="btn btn-ghost copy" type="button">Copiar mensagem</button><a class="btn btn-ghost" href="https://ig.me/m/priant_com" target="_blank" rel="noopener">Abrir direct da @priant_com</a></div>
+      </div>
     </form>
   </div>
 </section>
@@ -555,13 +565,31 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; a
 
 // Formulário de demonstração
 (() => {
-  const form = document.getElementById('form'), toast = document.querySelector('.toast'); let t;
+  const form = document.getElementById('form'), toast = document.querySelector('.toast'), out = document.getElementById('dm-out'); let t;
+  const DM = 'https://ig.me/m/priant_com';
   const show = msg => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(t); t = setTimeout(() => toast.classList.remove('show'), 3400); };
   form.addEventListener('submit', e => {
     e.preventDefault();
     const missing = [...form.querySelectorAll('[required]')].find(i => !i.value.trim());
     if (missing) { missing.focus(); show('Preencha seu nome, contato e a ideia da peça.'); return; }
-    show('Demonstração: no site no ar, este pedido chega no seu WhatsApp ou e-mail.');
+    const v = id => form.querySelector('#' + id).value.trim();
+    const msg = `Olá, PRIANT! Quero um orçamento.\n\nNome: ${v('nome')}\nContato: ${v('contato')}\nTipo de peça: ${v('tipo')}\nIdeia: ${v('ideia')}`;
+    const done = copied => {
+      out.hidden = false;
+      out.querySelector('pre').textContent = msg;
+      out.querySelector('.status').textContent = copied
+        ? 'Mensagem copiada! O direct da @priant_com abriu em outra aba: é só colar e enviar.'
+        : 'O direct da @priant_com abriu em outra aba. Copie a mensagem abaixo, cole lá e envie.';
+      out.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+    window.open(DM, '_blank', 'noopener');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(() => done(true), () => done(false));
+    else done(false);
+  });
+  out.querySelector('.copy').addEventListener('click', () => {
+    const msg = out.querySelector('pre').textContent;
+    const ok = () => show('Mensagem copiada.');
+    if (navigator.clipboard) navigator.clipboard.writeText(msg).then(ok, () => show('Selecione o texto e copie manualmente.'));
   });
 })();
 </script>
