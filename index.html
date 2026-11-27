@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="PRIANT: impressão 3D com IA. Você imagina, a IA modela e a gente imprime.">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>PRIANT</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: hero com impressora 3D ao vivo à direita; seções em faixas largas com cartões que inclinam em 3D */
+:root {
+  color-scheme: dark;
+  --bg: #110A1F;
+  --surface: #1A1230;
+  --surface-2: #231A3D;
+  --line: rgba(244, 242, 250, .1);
+  --fg: #F4F2FA;
+  --muted: #A39DB5;
+  --cyan: #23D5E8;
+  --pink: #FF5FCB;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --wrap: 1180px;
+}
+html { scroll-behavior: smooth; background: var(--bg); }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: var(--cyan); }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+:focus-visible { outline: 2px solid var(--pink); outline-offset: 3px; }
+
+/* faixa de camadas decorativa, como as linhas de uma peça impressa */
+.layers-bg { position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(to bottom, transparent 0 11px, rgba(35,213,232,.05) 11px 12px);
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse 70% 60% at 70% 45%, #000 20%, transparent 75%); }
+
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: rgba(17,10,31,.72); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
+.logo { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -.02em; color: var(--fg); text-decoration: none; }
+.logo svg { width: 34px; height: 34px; }
+.logo em { font-style: normal; color: var(--pink); }
+.nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+.nav ul a { color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; }
+.nav ul a:hover { color: var(--fg); }
+.btn { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: 12px; border: 0; cursor: pointer; font: 600 15px var(--body); text-decoration: none; transition: transform .2s, box-shadow .2s, background .2s; }
+.btn-primary { background: var(--cyan); color: #0A0614; box-shadow: 0 0 0 0 rgba(35,213,232,.4); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -8px rgba(35,213,232,.6); }
+.btn-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.btn-ghost:hover { background: var(--surface); }
+.btn svg { width: 18px; height: 18px; }
+
+.hero { position: relative; overflow: hidden; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 24px; align-items: center; padding-block: 56px 72px; min-height: 620px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); display: inline-flex; align-items: center; gap: 10px; }
+.eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pink); box-shadow: 0 0 12px var(--pink); animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(44px, 6.4vw, 84px); line-height: .98; letter-spacing: -.035em; margin: 18px 0 22px; text-wrap: balance; }
+h1 .hl { color: var(--cyan); }
+h1 .ia { color: var(--pink); }
+.lede { color: var(--muted); font-size: clamp(16px, 1.5vw, 19px); max-width: 46ch; margin: 0 0 30px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.stage { position: relative; aspect-ratio: 1 / 1; max-width: 100%; width: 100%; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+#scene:active { cursor: grabbing; }
+.fallback { position: absolute; inset: 15%; display: none; }
+.stage.no-gl .fallback { display: block; }
+.hud { position: absolute; left: 0; right: 0; bottom: 4%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.chip-group { display: flex; gap: 6px; padding: 6px; border-radius: 14px; background: rgba(26,18,48,.78); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.chip { min-height: 34px; padding: 0 12px; border-radius: 9px; border: 0; background: transparent; color: var(--muted); font: 500 13px var(--body); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); }
+.swatch { width: 34px; height: 34px; border-radius: 9px; border: 0; cursor: pointer; display: grid; place-items: center; background: transparent; }
+.swatch i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.swatch[aria-pressed="true"] { background: var(--surface-2); }
+.readout { position: absolute; top: 4%; right: 2%; font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.readout b { color: var(--fg); font-weight: 500; }
+.readout .bar { width: 140px; height: 4px; border-radius: 4px; background: var(--surface-2); margin: 6px 0 0 auto; overflow: hidden; }
+.readout .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cyan), var(--pink)); }
+
+section { padding-block: 96px; position: relative; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 18px 40px; margin-bottom: 48px; }
+h2 { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 4.4vw, 56px); line-height: 1.02; letter-spacing: -.03em; margin: 12px 0 0; text-wrap: balance; max-width: 16ch; }
+.sec-head p { color: var(--muted); max-width: 44ch; margin: 0; }
+
+/* Como funciona: três etapas em sequência real */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; perspective: 1200px; }
+.tilt { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 28px; transform-style: preserve-3d; transition: transform .25s ease, border-color .25s; will-change: transform; }
+.tilt:hover { border-color: rgba(35,213,232,.35); }
+.tilt > * { transform: translateZ(28px); }
+.step-n { font-family: var(--mono); font-size: 13px; color: var(--pink); display: flex; align-items: center; gap: 10px; }
+.step-n::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.tilt h3 { font-family: var(--display); font-size: 24px; letter-spacing: -.015em; margin: 22px 0 10px; }
+.tilt p { color: var(--muted); margin: 0; font-size: 15px; }
+.icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); color: var(--cyan); margin-top: 22px; }
+.icon svg { width: 26px; height: 26px; }
+
+.cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; perspective: 1200px; }
+.cat { min-height: 260px; display: flex; flex-direction: column; justify-content: space-between; }
+.cat .art { height: 110px; display: grid; place-items: center; transform: translateZ(50px); }
+.cat .art svg { width: 110px; height: 110px; }
+.cat h3 { margin-top: 0; }
+
+.mat-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th, td { text-align: left; padding: 18px 22px; border-bottom: 1px solid var(--line); font-size: 15px; }
+th { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-family: var(--display); font-weight: 700; font-size: 18px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 9px; height: 9px; border-radius: 3px; background: var(--surface-2); }
+.dots i.on { background: var(--cyan); }
+
+.order { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 40px; align-items: start; }
+.order aside { position: relative; }
+.order aside ul { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 14px; }
+.order aside li { display: flex; gap: 12px; color: var(--muted); }
+.order aside li svg { flex-shrink: 0; width: 20px; height: 20px; color: var(--cyan); margin-top: 2px; }
+form { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 28px; display: grid; gap: 16px; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+label { display: grid; gap: 7px; font-size: 13px; font-weight: 500; color: var(--muted); }
+input, select, textarea { font: 15px var(--body); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; min-height: 48px; box-sizing: border-box; width: 100%; }
+textarea { min-height: 110px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(35,213,232,.18); }
+.ai-hint { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); padding: 12px 14px; border-radius: 12px; background: rgba(255,95,203,.08); border: 1px solid rgba(255,95,203,.22); }
+.ai-hint svg { width: 18px; height: 18px; color: var(--pink); flex-shrink: 0; margin-top: 1px; }
+
+.faq { display: grid; gap: 12px; max-width: 820px; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 4px 22px; }
+summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; font-family: var(--display); font-weight: 700; font-size: 18px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-family: var(--mono); color: var(--cyan); font-size: 22px; transition: transform .2s; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { color: var(--muted); margin: 0 0 18px; }
+
+footer { border-top: 1px solid var(--line); padding-block: 40px calc(40px + env(safe-area-inset-bottom, 0px)); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px; color: var(--muted); font-size: 14px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translate(-50%, 20px); opacity: 0; z-index: 40; max-width: calc(100% - 40px); padding: 14px 20px; border-radius: 14px; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 14px; transition: .35s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 900px) {
+  .nav ul { display: none; }
+  .hero .wrap { grid-template-columns: 1fr; min-height: 0; padding-top: 32px; }
+  .stage { max-width: 560px; margin: 0 auto; }
+  .steps, .order { grid-template-columns: 1fr; }
+  .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  section { padding-block: 72px; }
+}
+@media (max-width: 520px) {
+  .cats, .row2 { grid-template-columns: 1fr; }
+  .nav .btn { padding: 0 14px; font-size: 14px; }
+  .readout .bar { width: 100px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .eyebrow::before { animation: none; }
+  .tilt { transition: none; }
+}
+</style>
+</head>
+<body>
+
+
+<nav class="nav" aria-label="Principal">
+  <div class="wrap">
+    <a class="logo" href="#topo" aria-label="PRIANT, início">
+      <svg viewBox="0 0 200 200" aria-hidden="true"><defs><clipPath id="pcn"><path clip-rule="evenodd" d="M40 30H118A40 40 0 0 1 118 110H72V166H40Z M72 58H116A12 12 0 0 1 116 82H72Z"/></clipPath></defs><g clip-path="url(#pcn)" fill="#23D5E8"><rect x="40" y="30" width="62" height="10"/><rect x="40" y="44" width="130" height="10"/><rect x="40" y="58" width="130" height="10"/><rect x="40" y="72" width="130" height="10"/><rect x="40" y="86" width="130" height="10"/><rect x="40" y="100" width="130" height="10"/><rect x="40" y="114" width="130" height="10"/><rect x="40" y="128" width="130" height="10"/><rect x="40" y="142" width="130" height="10"/><rect x="40" y="156" width="130" height="10"/></g><rect x="102.5" y="21" width="3" height="11" fill="#23D5E8"/><path d="M90 0H118V12H110L104 22L98 12H90Z" fill="#F4F2FA"/><path d="M158 6C160 18 162 20 174 22C162 24 160 26 158 38C156 26 154 24 142 22C154 20 156 18 158 6Z" fill="#FF5FCB"/></svg>
+      <span>PR<em>IA</em>NT</span>
+    </a>
+    <ul>
+      <li><a href="#como">Como funciona</a></li>
+      <li><a href="#fazemos">O que fazemos</a></li>
+      <li><a href="#materiais">Materiais</a></li>
+      <li><a href="#duvidas">Dúvidas</a></li>
+    </ul>
+    <a class="btn btn-primary" href="#orcamento">Orçamento</a>
+  </div>
+</nav>
+
+<header class="hero" id="topo">
+  <div class="layers-bg"></div>
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Impressão 3D com IA</span>
+      <h1>Você imagina. A <span class="ia">IA</span> modela. A gente <span class="hl">imprime</span>.</h1>
+      <p class="lede">Descreva a peça com suas palavras, ou mande uma foto. A inteligência artificial transforma a ideia em modelo 3D e nossa impressora entrega o objeto pronto na sua mão.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#orcamento">Pedir orçamento <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-ghost" href="#como">Como funciona</a>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="scene" aria-label="Peça sendo impressa em 3D camada por camada. Arraste para girar."></canvas>
+      <svg class="fallback" viewBox="0 0 200 200" role="img" aria-label="Símbolo PRIANT"><defs><clipPath id="pcf"><path clip-rule="evenodd" d="M40 30H118A40 40 0 0 1 118 110H72V166H40Z M72 58H116A12 12 0 0 1 116 82H72Z"/></clipPath></defs><g clip-path="url(#pcf)" fill="#23D5E8"><rect x="40" y="30" width="62" height="10"/><rect x="40" y="44" width="130" height="10"/><rect x="40" y="58" width="130" height="10"/><rect x="40" y="72" width="130" height="10"/><rect x="40" y="86" width="130" height="10"/><rect x="40" y="100" width="130" height="10"/><rect x="40" y="114" width="130" height="10"/><rect x="40" y="128" width="130" height="10"/><rect x="40" y="142" width="130" height="10"/><rect x="40" y="156" width="130" height="10"/></g><path d="M90 0H118V12H110L104 22L98 12H90Z" fill="#F4F2FA"/><path d="M158 6C160 18 162 20 174 22C162 24 160 26 158 38C156 26 154 24 142 22C154 20 156 18 158 6Z" fill="#FF5FCB"/></svg>
+      <div class="readout" aria-live="off">
+        <div>Camada <b id="layerN">0</b> / <span id="layerT">72</span></div>
+        <div>Altura <b id="heightMm">0,0</b> mm · bico 210 °C</div>
+        <div class="bar"><i id="bar"></i></div>
+      </div>
+      <div class="hud">
+        <div class="chip-group" role="group" aria-label="Formato da peça">
+          <button class="chip" type="button" data-shape="vaso" aria-pressed="true">Vaso</button>
+          <button class="chip" type="button" data-shape="torcido" aria-pressed="false">Torcido</button>
+          <button class="chip" type="button" data-shape="esfera" aria-pressed="false">Esfera</button>
+        </div>
+        <div class="chip-group" role="group" aria-label="Cor do filamento">
+          <button class="swatch" type="button" style="--c:#23D5E8" data-color="#23D5E8" aria-label="Ciano" aria-pressed="true"><i></i></button>
+          <button class="swatch" type="button" style="--c:#FF5FCB" data-color="#FF5FCB" aria-label="Rosa" aria-pressed="false"><i></i></button>
+          <button class="swatch" type="button" style="--c:#B6F23A" data-color="#B6F23A" aria-label="Verde-limão" aria-pressed="false"><i></i></button>
+          <button class="swatch" type="button" style="--c:#F4F2FA" data-color="#F4F2FA" aria-label="Branco" aria-pressed="false"><i></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="como">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="eyebrow">Como funciona</span><h2>Da ideia ao objeto em três passos</h2></div>
+      <p>Você não precisa saber modelagem 3D. É só explicar o que quer, e a gente cuida do resto.</p>
+    </div>
+    <div class="steps">
+      <article class="tilt">
+        <div class="step-n">01</div>
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg></div>
+        <h3>Conte sua ideia</h3>
+        <p>Escreva o que você imagina, mande um desenho, uma foto ou as medidas da peça que precisa.</p>
+      </article>
+      <article class="tilt">
+        <div class="step-n">02</div>
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c.6 4.2 1.8 5.4 6 6-4.2.6-5.4 1.8-6 6-.6-4.2-1.8-5.4-6-6 4.2-.6 5.4-1.8 6-6z"/><path d="M19 15c.3 1.8.9 2.4 2.5 2.7-1.6.3-2.2.9-2.5 2.6-.3-1.7-.9-2.3-2.5-2.6 1.6-.3 2.2-.9 2.5-2.7z"/></svg></div>
+        <h3>A IA modela</h3>
+        <p>A inteligência artificial gera o modelo 3D. Você vê uma prévia e pede ajustes antes de imprimir.</p>
+      </article>
+      <article class="tilt">
+        <div class="step-n">03</div>
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h10v5H7z"/><path d="M12 8v3M10 11h4l-2 3z"/><path d="M4 20h16M7 17h10v3H7z"/></svg></div>
+        <h3>Imprimimos e enviamos</h3>
+        <p>A peça é impressa camada por camada, finalizada à mão e embalada com cuidado até você.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="fazemos">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="eyebrow">O que fazemos</span><h2>Se dá pra imaginar, dá pra imprimir</h2></div>
+      <p>Peças únicas ou pequenas tiragens, sempre sob medida.</p>
+    </div>
+    <div class="cats">
+      <article class="tilt cat">
+        <div class="art"><svg viewBox="0 0 110 110" fill="none" aria-hidden="true"><rect x="22" y="44" width="66" height="50" rx="6" stroke="#23D5E8" stroke-width="3"/><path d="M18 44h74v-12H18z" stroke="#23D5E8" stroke-width="3"/><path d="M55 32v62" stroke="#FF5FCB" stroke-width="3"/><path d="M55 32c-8-16-26-14-20-4 4 6 20 4 20 4zM55 32c8-16 26-14 20-4-4 6-20 4-20 4z" stroke="#FF5FCB" stroke-width="3"/></svg></div>
+        <div><h3>Presentes personalizados</h3><p>Chaveiros, porta-retratos, nomes em 3D e lembrancinhas de festa.</p></div>
+      </article>
+      <article class="tilt cat">
+        <div class="art"><svg viewBox="0 0 110 110" fill="none" aria-hidden="true"><path d="M38 24h34l-4 12c10 8 14 20 12 34-2 14-12 22-25 22S32 84 30 70c-2-14 2-26 12-34z" stroke="#23D5E8" stroke-width="3"/><path d="M33 52h44M31 64h48M33 76h44" stroke="#23D5E8" stroke-width="2" opacity=".5"/><path d="M55 24c0-10 6-14 12-14" stroke="#FF5FCB" stroke-width="3"/></svg></div>
+        <div><h3>Decoração</h3><p>Vasos, luminárias, organizadores e peças com design paramétrico.</p></div>
+      </article>
+      <article class="tilt cat">
+        <div class="art"><svg viewBox="0 0 110 110" fill="none" aria-hidden="true"><circle cx="55" cy="55" r="18" stroke="#23D5E8" stroke-width="3"/><path d="M55 20v12M55 78v12M20 55h12M78 55h12M30 30l9 9M71 71l9 9M30 80l9-9M71 39l9-9" stroke="#23D5E8" stroke-width="5" stroke-linecap="round"/><circle cx="55" cy="55" r="6" fill="#FF5FCB"/></svg></div>
+        <div><h3>Peças técnicas</h3><p>Reposição de peças quebradas, suportes, encaixes e protótipos.</p></div>
+      </article>
+      <article class="tilt cat">
+        <div class="art"><svg viewBox="0 0 110 110" fill="none" aria-hidden="true"><path d="M30 90h50" stroke="#23D5E8" stroke-width="3"/><path d="M40 90V60l15-14 15 14v30" stroke="#23D5E8" stroke-width="3"/><circle cx="55" cy="34" r="10" stroke="#FF5FCB" stroke-width="3"/><path d="M48 90V74h14v16" stroke="#23D5E8" stroke-width="3"/></svg></div>
+        <div><h3>Miniaturas e colecionáveis</h3><p>Personagens originais, maquetes e acessórios para jogos de mesa.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="materiais">
+  <div class="wrap">
+    <div class="sec-head">
+      <div><span class="eyebrow">Materiais</span><h2>O filamento certo para cada peça</h2></div>
+      <p>A gente indica o material de acordo com o uso: decorativo, resistente ou flexível.</p>
+    </div>
+    <div class="mat-wrap">
+      <table>
+        <thead><tr><th scope="col">Material</th><th scope="col">Ideal para</th><th scope="col">Resistência</th><th scope="col">Flexibilidade</th><th scope="col">Calor</th></tr></thead>
+        <tbody>
+          <tr><td>PLA</td><td>Decoração, presentes, miniaturas</td><td><span class="dots" aria-label="3 de 5"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td><td><span class="dots" aria-label="1 de 5"><i class="on"></i><i></i><i></i><i></i><i></i></span></td><td><span class="dots" aria-label="2 de 5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td></tr>
+          <tr><td>PETG</td><td>Peças de uso diário, suportes, peças ao ar livre</td><td><span class="dots" aria-label="4 de 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" aria-label="2 de 5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td><td><span class="dots" aria-label="3 de 5"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></td></tr>
+          <tr><td>TPU</td><td>Capinhas, pés de borracha, peças que dobram</td><td><span class="dots" aria-label="4 de 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></td><td><span class="dots" aria-label="5 de 5"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></td><td><span class="dots" aria-label="2 de 5"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="orcamento">
+  <div class="wrap order">
+    <aside>
+      <span class="eyebrow">Orçamento</span>
+      <h2>Conte o que você quer imprimir</h2>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>Sem precisar de arquivo 3D: a IA cria o modelo para você</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>Prévia da peça antes de imprimir</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>Escolha de cor e material</li>
+      </ul>
+    </aside>
+    <form id="form" novalidate>
+      <div class="row2">
+        <label for="nome">Seu nome<input id="nome" name="nome" autocomplete="name" placeholder="Como podemos te chamar?" required></label>
+        <label for="contato">WhatsApp ou Instagram<input id="contato" name="contato" placeholder="(12) 9 0000-0000 ou @perfil" required></label>
+      </div>
+      <label for="tipo">Tipo de peça
+        <select id="tipo" name="tipo">
+          <option>Presente personalizado</option>
+          <option>Decoração</option>
+          <option>Peça técnica ou reposição</option>
+          <option>Miniatura ou colecionável</option>
+          <option>Outro</option>
+        </select>
+      </label>
+      <label for="ideia">Descreva sua ideia<textarea id="ideia" name="ideia" placeholder="Ex.: um vaso torcido de uns 15 cm, na cor rosa, para suculenta" required></textarea></label>
+      <div class="ai-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3c.6 4.2 1.8 5.4 6 6-4.2.6-5.4 1.8-6 6-.6-4.2-1.8-5.4-6-6 4.2-.6 5.4-1.8 6-6z"/></svg><span>Quanto mais detalhes (tamanho, cor, uso), mais certeiro fica o modelo gerado pela IA.</span></div>
+      <button class="btn btn-primary" type="submit">Enviar pedido <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </div>
+</section>
+
+<section id="duvidas">
+  <div class="wrap">
+    <div class="sec-head"><div><span class="eyebrow">Dúvidas</span><h2>Perguntas frequentes</h2></div></div>
+    <div class="faq">
+      <details><summary>Preciso ter o arquivo 3D da peça?</summary><p>Não. Você pode descrever a ideia, mandar uma foto ou um desenho. A IA ajuda a criar o modelo, e a gente revisa tudo antes de imprimir.</p></details>
+      <details><summary>Qual o tamanho máximo de uma peça?</summary><p>Depende da impressora. Peças maiores podem ser impressas em partes e montadas depois. Conte o tamanho no pedido que a gente te orienta.</p></details>
+      <details><summary>Quanto tempo leva?</summary><p>Uma peça pequena pode ficar pronta em poucas horas de impressão. O prazo total depende do tamanho, da quantidade e do envio, e vem informado no orçamento.</p></details>
+      <details><summary>Dá pra escolher a cor?</summary><p>Sim. Você escolhe a cor do filamento no pedido, e dá para combinar mais de uma cor na mesma peça.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="#topo" style="font-size:18px">PR<em>IA</em>NT</a>
+    <span>Impressão 3D com IA · Instagram <a href="https://www.instagram.com/priant_com/">@priant_com</a></span>
+  </div>
+</footer>
+<div class="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('scene');
+  const elN = document.getElementById('layerN'), elT = document.getElementById('layerT'), elH = document.getElementById('heightMm'), bar = document.getElementById('bar');
+
+  let renderer;
+  try {
+    if (!window.THREE) throw new Error('three');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (e) { stage.classList.add('no-gl'); canvas.style.display = 'none'; return; }
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(36, 1, .1, 100);
+  camera.position.set(0, 3.1, 8.2);
+  camera.lookAt(0, 1.25, 0);
+
+  scene.add(new THREE.AmbientLight(0x9d8cc8, .55));
+  const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(4, 7, 5); scene.add(key);
+  const rim = new THREE.PointLight(0xff5fcb, 2.2, 14); rim.position.set(-3.5, 2.5, -2.5); scene.add(rim);
+  const fill = new THREE.PointLight(0x23d5e8, 1.2, 12); fill.position.set(3, .5, 3); scene.add(fill);
+
+  const rig = new THREE.Group(); scene.add(rig);
+
+  // Mesa de impressão
+  const bed = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, .12, 64), new THREE.MeshStandardMaterial({ color: 0x1a1230, roughness: .6, metalness: .2 }));
+  bed.position.y = -.06; rig.add(bed);
+  const grid = new THREE.PolarGridHelper(2.5, 16, 8, 64, 0x3a2d5e, 0x2a2048); grid.position.y = .005; rig.add(grid);
+
+  // Camadas: anéis instanciados empilhados
+  const LAYERS = 72, LH = .036;
+  elT.textContent = LAYERS;
+  const ringGeo = new THREE.TorusGeometry(1, .028, 6, 96); ringGeo.rotateX(Math.PI / 2);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .38, metalness: .05, emissive: 0x23d5e8, emissiveIntensity: .18 });
+  const rings = new THREE.InstancedMesh(ringGeo, mat, LAYERS);
+  rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  rig.add(rings);
+
+  const shapes = {
+    vaso: t => ({ r: .62 + .38 * Math.sin(t * Math.PI * 1.05 + .2) - .18 * t + .1 * Math.sin(t * 18) * 0, sx: 1, twist: 0 }),
+    torcido: t => ({ r: .78 + .18 * Math.cos(t * Math.PI * 2), sx: 1.45, twist: t * Math.PI * 1.1 }),
+    esfera: t => ({ r: Math.max(.08, Math.sqrt(Math.max(0, 1 - Math.pow(t * 2 - 1, 2))) * 1.15), sx: 1, twist: 0 })
+  };
+  let shapeName = 'vaso';
+  let filament = new THREE.Color('#23D5E8');
+  const hot = new THREE.Color('#FF5FCB');
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tmpC = new THREE.Color();
+
+  function layerTransform(i) {
+    const t = i / (LAYERS - 1);
+    const s = shapes[shapeName](t);
+    pos.set(0, LH * .5 + i * LH, 0);
+    q.setFromAxisAngle(up, s.twist);
+    scl.set(s.r * s.sx, 1, s.r);
+    return s;
+  }
+  function layout(count, grow) {
+    for (let i = 0; i < LAYERS; i++) {
+      layerTransform(i);
+      if (i >= count) scl.set(0, 0, 0);
+      else if (i === count - 1 && grow < 1) { scl.x *= .2 + .8 * grow; scl.z *= .2 + .8 * grow; }
+      m4.compose(pos, q, scl);
+      rings.setMatrixAt(i, m4);
+      const age = count - 1 - i;
+      tmpC.copy(filament).lerp(hot, age < 0 ? 0 : Math.max(0, 1 - age / 5));
+      rings.setColorAt(i, tmpC);
+    }
+    rings.instanceMatrix.needsUpdate = true;
+    if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+  }
+
+  // Bico extrusor
+  const nozzle = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.5, .32, .5), new THREE.MeshStandardMaterial({ color: 0xf4f2fa, roughness: .35, metalness: .3 }));
+  body.position.y = .42;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(.12, .26, 24), new THREE.MeshStandardMaterial({ color: 0xc9c3d9, metalness: .7, roughness: .25 }));
+  tip.rotation.x = Math.PI; tip.position.y = .13;
+  const glowDot = new THREE.Mesh(new THREE.SphereGeometry(.045, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff5fcb }));
+  const glowLight = new THREE.PointLight(0xff5fcb, 1.4, 1.6);
+  nozzle.add(body, tip, glowDot, glowLight);
+  rig.add(nozzle);
+
+  // Brilhos de IA flutuando
+  const N = 220, pts = new Float32Array(N * 3), seeds = [];
+  for (let i = 0; i < N; i++) {
+    const a = Math.random() * Math.PI * 2, r = 1.6 + Math.random() * 2.2, y = Math.random() * 3.6;
+    seeds.push({ a, r, y, s: .1 + Math.random() * .3 });
+    pts.set([Math.cos(a) * r, y, Math.sin(a) * r], i * 3);
+  }
+  const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  const sprite = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.25, 'rgba(255,255,255,.6)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const pMat = new THREE.PointsMaterial({ size: .09, map: sprite, color: 0xff8fdc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const sparks = new THREE.Points(pGeo, pMat); rig.add(sparks);
+
+  // Estado da impressão
+  let progress = reduce ? LAYERS : 0, phase = 'print', hold = 0;
+  const SPEED = 9; // camadas por segundo
+  function restart(name) { if (name) shapeName = name; progress = reduce ? LAYERS : 0; phase = 'print'; hold = 0; }
+
+  // Arrastar para girar
+  let rotY = -.4, velY = 0, dragging = false, lastX = 0, tiltX = 0, targetTilt = 0;
+  canvas.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    const r = canvas.getBoundingClientRect();
+    targetTilt = ((e.clientY - r.top) / r.height - .5) * .25;
+    if (!dragging) return;
+    const dx = e.clientX - lastX; lastX = e.clientX;
+    velY = dx * .008; rotY += velY;
+  });
+  const end = () => { dragging = false; };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerleave', () => { targetTilt = 0; });
+
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage); resize();
+
+  let visible = true;
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(stage);
+
+  const clock = new THREE.Clock();
+  let nozA = 0;
+  function tick() {
+    requestAnimationFrame(tick);
+    const dt = Math.min(clock.getDelta(), .05);
+    if (!visible) return;
+    const time = clock.elapsedTime;
+
+    if (phase === 'print') {
+      progress = Math.min(LAYERS, progress + dt * SPEED);
+      if (progress >= LAYERS) { phase = 'hold'; hold = 0; }
+    } else if (phase === 'hold' && !reduce) {
+      hold += dt;
+      if (hold > 3.2) { phase = 'clear'; hold = 0; }
+    } else if (phase === 'clear') {
+      progress = Math.max(0, progress - dt * SPEED * 4);
+      if (progress <= 0) {
+        const order = ['vaso', 'torcido', 'esfera'];
+        setShape(order[(order.indexOf(shapeName) + 1) % 3], false);
+        phase = 'print';
+      }
+    }
+    const count = Math.ceil(progress), grow = progress - Math.floor(progress) || 1;
+    layout(count, phase === 'print' ? grow : 1);
+
+    // bico na camada atual, girando pelo contorno
+    const cur = Math.max(0, count - 1);
+    const s = layerTransform(cur);
+    nozA += dt * (phase === 'print' ? 7 : 1.2);
+    const rr = phase === 'print' ? s.r : 0;
+    const lx = Math.cos(nozA) * rr * s.sx, lz = Math.sin(nozA) * rr;
+    const cx = lx * Math.cos(s.twist) + lz * Math.sin(s.twist), cz = -lx * Math.sin(s.twist) + lz * Math.cos(s.twist);
+    const ny = (count ? pos.y + LH * .5 : 0) + .03 + (phase === 'print' ? 0 : .5);
+    nozzle.position.lerp(new THREE.Vector3(cx, ny, cz), phase === 'print' ? .6 : .05);
+    glowLight.intensity = phase === 'print' ? 1.4 + Math.sin(time * 30) * .3 : .3;
+    glowDot.visible = phase === 'print';
+
+    if (!dragging && !reduce) { velY *= .95; rotY += velY + dt * .18; }
+    tiltX += (targetTilt - tiltX) * .06;
+    rig.rotation.y = rotY; rig.rotation.x = tiltX;
+
+    if (!reduce) {
+      const p = pGeo.attributes.position.array;
+      for (let i = 0; i < N; i++) { const sd = seeds[i]; sd.y += dt * sd.s; if (sd.y > 3.8) sd.y = 0; const a = sd.a + time * .05; p[i * 3] = Math.cos(a) * sd.r; p[i * 3 + 1] = sd.y; p[i * 3 + 2] = Math.sin(a) * sd.r; }
+      pGeo.attributes.position.needsUpdate = true;
+    }
+
+    const done = Math.min(count, LAYERS);
+    elN.textContent = done;
+    elH.textContent = (done * .2).toFixed(1).replace('.', ',');
+    bar.style.width = (done / LAYERS * 100) + '%';
+
+    renderer.render(scene, camera);
+  }
+  tick();
+
+  function setShape(name, user) {
+    document.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.shape === name)));
+    if (user) restart(name); else shapeName = name;
+  }
+  document.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click', () => setShape(b.dataset.shape, true)));
+  document.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-color]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    filament = new THREE.Color(b.dataset.color);
+    mat.emissive = filament.clone(); fill.color = filament.clone();
+  }));
+})();
+
+// Cartões que inclinam em 3D seguindo o cursor
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(hover: none)').matches) return;
+  document.querySelectorAll('.tilt').forEach(card => {
+    card.addEventListener('pointermove', e => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      card.style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 14}deg)`;
+    });
+    card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+  });
+})();
+
+// Formulário de demonstração
+(() => {
+  const form = document.getElementById('form'), toast = document.querySelector('.toast'); let t;
+  const show = msg => { toast.textContent = msg; toast.classList.add('show'); clearTimeout(t); t = setTimeout(() => toast.classList.remove('show'), 3400); };
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const missing = [...form.querySelectorAll('[required]')].find(i => !i.value.trim());
+    if (missing) { missing.focus(); show('Preencha seu nome, contato e a ideia da peça.'); return; }
+    show('Demonstração: no site no ar, este pedido chega no seu WhatsApp ou e-mail.');
+  });
+})();
+</script>
+
+</body>
+</html>
